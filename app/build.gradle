@@ -8,10 +8,9 @@
 
 buildscript {
 
-    ext.PLUGIN_VERSION = "1.0"
-    ext.ATAK_VERSION = "4.10.0"
+    ext.PLUGIN_VERSION = "1.2"
 
-    def takdevVersion = '2.+'
+    def takdevVersion = '3.+'
 
     def getValueFromPropertiesFile = { propFile, key ->
         if(!propFile.isFile() || !propFile.canRead())
@@ -31,6 +30,9 @@ buildscript {
                 getValueFromPropertiesFile(project.rootProject.file('local.properties'), name)
         return (null == prop) ? defValue : prop
     }
+
+    // Override with -Patak.version=5.7.0 (or in local.properties) to target another release
+    ext.ATAK_VERSION = getProperty('atak.version', '5.6.0')
 
     def urlKey = 'takrepo.url'
 
@@ -59,7 +61,6 @@ buildscript {
         }
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:7.4.2'
         if(isDevKitEnabled()) {
             classpath "com.atakmap.gradle:atak-gradle-takdev:${takdevVersion}"
         } else {
@@ -67,6 +68,11 @@ buildscript {
         }
     }
 }
+
+plugins {
+    id("com.android.application")
+}
+apply plugin: 'atak-takdev-plugin'
 
 allprojects {
     repositories {
@@ -79,10 +85,6 @@ allprojects {
         }
     }
 }
-
-apply plugin: 'com.android.application'
-apply plugin: 'atak-takdev-plugin'
-
 
 def supportedFlavors =
 [
@@ -108,9 +110,27 @@ def supportedFlavors =
     [ name : 'natosof' ],
 ]
 
+// -applymapping needs ATAK's mapping file, which only the TAK repository provides. Offline
+// release builds use an empty one: good for checking the build, not loadable by a release ATAK.
+if (!isDevKitEnabled()) {
+    def emptyMapping = rootProject.file('.gradle/empty-atak-mapping.txt')
+    emptyMapping.parentFile.mkdirs()
+    emptyMapping.text = ''
+    System.setProperty('atak.proguard.mapping', emptyMapping.absolutePath)
+}
+
 android {
-    compileSdkVersion 33
-    buildToolsVersion "30.0.3"
+    compileSdk 36
+    namespace 'pl.tdf.atak.TAKWatch.plugin'
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
 
     bundle {
         storeArchive {
@@ -124,23 +144,26 @@ android {
         }
     }
 
-    lintOptions {
+    lint {
         checkReleaseBuilds true
-        // Or, if you prefer, you can continue to check for errors in release builds,
-        // but continue the build even when errors are found:
-        warning 'ExpiredTargetSdkVersion'
         abortOnError true
+        warning 'ExpiredTargetSdkVersion'
     }
+
+    // Offline builds sign with the development keystore shipped in the SDK.
+    // The TAK build server supplies its own copy in the build directory.
+    def keystore = isDevKitEnabled() ? file("${buildDir}/android_keystore")
+            : new File(new File(takdevPlugin.toString()).parentFile, 'android_keystore')
 
     signingConfigs {
         debug {
-            storeFile file("${buildDir}/android_keystore")
+            storeFile keystore
             storePassword "tnttnt"
             keyAlias "wintec_mapping"
             keyPassword "tnttnt"
         }
         release {
-            storeFile file("${buildDir}/android_keystore")
+            storeFile keystore
             storePassword "tnttnt"
             keyAlias "wintec_mapping"
             keyPassword "tnttnt"
@@ -165,7 +188,7 @@ android {
     productFlavors {
         supportedFlavors.each { flav ->
             "${flav.name}" {
-                getIsDefault().set(flav.name.equals("${flav.default}".toString()))
+                getIsDefault().set(flav.default == true)
                 dimension "application"
 
                 // retain existing application identifiers for civ and mil
@@ -191,7 +214,9 @@ android {
     }
 
     packagingOptions {
-        exclude 'META-INF/INDEX.LIST'
+        resources {
+            excludes += ['META-INF/INDEX.LIST']
+        }
     }
 
     sourceSets {
@@ -221,7 +246,7 @@ android {
 
     defaultConfig {
         minSdkVersion 21
-        targetSdkVersion 33
+        targetSdkVersion 34
 
         def runTasks = gradle.startParameter.taskNames
         if(runTasks.toString().contains('bundle')) {
@@ -239,6 +264,12 @@ android {
 
 dependencies {
     implementation fileTree(dir: 'libs', include: '*.jar')
-    implementation("com.garmin.connectiq:ciq-companion-app-sdk:2.0.3@aar")
+    // Without a TAK repository (offline build), compile against the SDK that holds takdev
+    if (!isDevKitEnabled()) {
+        compileOnly files(new File(new File(takdevPlugin.toString()).parentFile, 'main.jar'))
+    }
+    implementation("com.garmin.connectiq:ciq-companion-app-sdk:2.4.0@aar")
+    // Used by the Garmin SDK, whose POM does not declare it
+    implementation("org.jetbrains.kotlin:kotlin-stdlib:2.0.21")
 }
 

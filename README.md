@@ -2,8 +2,11 @@
 
 <img src="https://raw.githubusercontent.com/TDF-PL/TAKWatch-IQ/main/images/screenshot-2.jpeg" width="200" height="200">
 
+> **Maintained fork.** TAKWatch was created by [TDF-PL](https://github.com/TDF-PL/TAKWatch). This fork, [TX-RX/TAKWatch](https://github.com/TX-RX/TAKWatch), continues its maintenance under the same GPL-3.0 license.
+> Watch app fork: [TX-RX/TAKWatch-IQ](https://github.com/TX-RX/TAKWatch-IQ)
+
 ## Description
-TAKWatch is an ATAK plugin that communicates with Garmin devices running TAKWatch-IQ (https://github.com/TDF-PL/TAKWatch-IQ) application.
+TAKWatch is an ATAK plugin that communicates with Garmin devices running TAKWatch-IQ (https://github.com/TX-RX/TAKWatch-IQ) application.
 
 ## Features
 - Sending heart rate to ATAK
@@ -16,27 +19,16 @@ TAKWatch is an ATAK plugin that communicates with Garmin devices running TAKWatc
 - Triggering ATAK wipe from watch (when BACK button pressed 5 times rapidly)
 
 ## Equipment supported
-- epix™ (Gen 2) / quatix® 7 Sapphire
-- epix™ Pro (Gen 2) 42mm
-- epix™ Pro (Gen 2) 47mm
-- epix™ Pro (Gen 2) 51mm
-- Forerunner® 945 LTE
-- Forerunner® 945
-- Forerunner® 955 / Solar
-- Forerunner® 965
-- fēnix® 5 Plus
-- fēnix® 5S Plus
-- fēnix® 5X / tactix® Charlie
-- fēnix® 5X Plus
-- fēnix® 6 Pro / 6 Sapphire / 6 Pro Solar / 6 Pro Dual Power / quatix® 6
-- fēnix® 6S Pro / 6S Sapphire / 6S Pro Solar / 6S Pro Dual Power
-- fēnix® 6X Pro / 6X Sapphire / 6X Pro Solar / tactix® Delta Sapphire / Delta Solar / Delta Solar - Ballistics Edition / quatix® 6X / 6X Solar / 6X Dual Power
-- fēnix® 7 / quatix® 7
-- fēnix® 7 Pro
-- fēnix® 7S Pro
-- fēnix® 7S
-- fēnix® 7X / tactix® 7 / quatix® 7X Solar / Enduro™ 2
-- fēnix® 7X Pro
+See the [watch app README](https://github.com/TX-RX/TAKWatch-IQ#equipment-supported).
+
+## Building
+Targets ATAK 5.6.0 and builds against 5.7 and 5.8 too. In `local.properties` set `sdk.dir` and `takdev.plugin` (path to `atak-gradle-takdev.jar` inside an ATAK SDK), then:
+
+```
+./gradlew assembleCivDebug -Patak.version=5.6.0
+```
+
+Offline release builds are not obfuscated against ATAK and will not load in a store build of ATAK; submit the source to the TAK.gov third-party pipeline for a signed APK.
 
 ## Screenshots
 
@@ -46,5 +38,4 @@ TAKWatch is an ATAK plugin that communicates with Garmin devices running TAKWatc
 
 ## Releases
 
-https://github.com/TDF-PL/TAKWatch/releases
-
+No releases have been published from this fork yet.

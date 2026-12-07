@@ -9,8 +9,9 @@ import gov.tak.api.widgets.IMapWidget;
 
 public class RadialMenuDetailsExtender {
 
-    public static void extend(Context pluginContext, Context mapContext, IMapWidget.OnPressListener onPressHandler) {
+    public static MapMenuFactory extend(Context pluginContext, Context mapContext, IMapWidget.OnPressListener onPressHandler) {
         MapMenuFactory extendedDetailsMenuFactory = new RadialMenuDetailsExtenderFactory(pluginContext, mapContext, onPressHandler);
         MapMenuReceiver.getInstance().registerMapMenuFactory(extendedDetailsMenuFactory);
+        return extendedDetailsMenuFactory;
     }
 }

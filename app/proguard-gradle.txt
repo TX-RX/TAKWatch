@@ -103,3 +103,8 @@
 
 -dontwarn androidx.viewpager.widget.ViewPager$SavedState
 
+# Garmin Connect exchanges Connect IQ objects with this app by class name,
+# so the SDK must not be renamed or repackaged
+-keep class com.garmin.** { *; }
+-dontwarn com.garmin.**
+

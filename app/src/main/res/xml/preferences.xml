@@ -36,5 +36,10 @@
         android:summary="When enabled device will be wiped after receiving wipe message from the watch"
         android:title="Enable device wipe" />
 
+    <Preference
+        android:selectable="false"
+        android:title="About: maintained fork"
+        android:summary="Originally by TDF-PL (github.com/TDF-PL/TAKWatch), GPL-3.0. This fork: github.com/TX-RX/TAKWatch. Watch app: github.com/TX-RX/TAKWatch-IQ" />
+
 
 </PreferenceScreen>

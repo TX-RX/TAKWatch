@@ -1,7 +1,6 @@
 package pl.tdf.atak.TAKWatch.plugin;
 
-import java.util.Arrays;
-import java.util.List;
+import java.util.regex.Pattern;
 
 public class TAKWatchConst {
 
@@ -14,14 +13,14 @@ public class TAKWatchConst {
     public static final String OPEN_PREFERENCES_ACTION = "pl.tdf.atak.TAKWatch.plugin.openPreferences";
 
 
-    public static List<String> supportedTypes = Arrays.asList(new String[]{
-            "a-f-G",
-            "a-n-G",
-            "a-h-G",
-            "a-u-G",
-            "b-m-p-s-p-i",
-            "a-f-G-U-C",
-            "a-f-G-U",
-            "a-f-G-E-V-C"
-    });
+    public static final String SPOT_MARKER_TYPE = "b-m-p-s-p-i";
+    public static final String ROUTE_TYPE = "b-m-r";
+
+    // Ground atoms of any affiliation, including subtypes such as infantry (a-f-G-U-C-I)
+    private static final Pattern GROUND_ATOM = Pattern.compile("a-[fahsnujkpo]-G(-.*)?");
+
+    public static boolean isSupportedType(String type) {
+        return type != null
+                && (SPOT_MARKER_TYPE.equals(type) || GROUND_ATOM.matcher(type).matches());
+    }
 }

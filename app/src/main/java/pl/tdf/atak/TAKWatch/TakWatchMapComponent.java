@@ -26,6 +26,8 @@ import com.atakmap.android.maps.MapEventDispatcher;
 import com.atakmap.android.maps.MapItem;
 import com.atakmap.android.maps.MapView;
 import com.atakmap.android.maps.PointMapItem;
+import com.atakmap.android.menu.MapMenuFactory;
+import com.atakmap.android.menu.MapMenuReceiver;
 import com.atakmap.android.missionpackage.MissionPackageMapComponent;
 import com.atakmap.android.routes.Route;
 import com.atakmap.app.SettingsActivity;
@@ -95,10 +97,14 @@ public class TakWatchMapComponent extends AbstractMapComponent {
 
     private final MessageDebouncer messageDebouncer = new MessageDebouncer();
     private SharedPreferences sharedPref;
+    // SharedPreferences only holds listeners weakly, so keep a strong reference
+    private SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
 
     private long lastBroadcasted = System.currentTimeMillis();
 
     private WatchClient watchClient;
+
+    private MapMenuFactory menuFactory;
 
     private Timer heartBeatConnectionStatusTimer;
     private Timer updateMarkersStatusTimer;
@@ -156,7 +162,7 @@ public class TakWatchMapComponent extends AbstractMapComponent {
                 case MapEvent.ITEM_SHARED:
                 case MapEvent.ITEM_PERSIST:
                 case MapEvent.ITEM_REFRESH: {
-                    if (!TAKWatchConst.supportedTypes.contains(targetType)) {
+                    if (!TAKWatchConst.isSupportedType(targetType)) {
                         Log.d(TAG, "Type " + targetType + " not supported. Skipping.");
                     } else {
                         sendMarkerToWatch(target);
@@ -165,7 +171,7 @@ public class TakWatchMapComponent extends AbstractMapComponent {
                 }
 
                 case MapEvent.ITEM_REMOVED: {
-                    if (!TAKWatchConst.supportedTypes.contains(targetType)) {
+                    if (!TAKWatchConst.isSupportedType(targetType)) {
                         Log.d(TAG, "Type " + targetType + " not supported. Skipping.");
                     } else {
                         List<Object> msg = Arrays.asList(new String[]{"remove", uid});
@@ -342,7 +348,7 @@ public class TakWatchMapComponent extends AbstractMapComponent {
             if (!(mi instanceof PointMapItem)) continue;
 
             String targetType = mi.getType();
-            if (TAKWatchConst.supportedTypes.contains(targetType)) {
+            if (TAKWatchConst.isSupportedType(targetType)) {
                 sendMarkerToWatch(mi);
             }
         }
@@ -356,8 +362,10 @@ public class TakWatchMapComponent extends AbstractMapComponent {
     }
 
     private void handleWatchStats(List<String> message) {
-        int heartRate = parseInt((String) message.get(1));
-        String battery = (String) message.get(2);
+        if (message.size() < 2) return;
+        int heartRate = parseInt(message.get(1).trim());
+        // The watch pads single digit values with a space; older builds send no battery at all
+        String battery = message.size() > 2 ? message.get(2).trim() : "-1";
         heartBeatsValues.add(heartRate);
         int sum = 0;
         int maxHeartRate = 0;
@@ -408,7 +416,8 @@ public class TakWatchMapComponent extends AbstractMapComponent {
             if (_target == null) return;
 
             MapItem mi = view.getMapItem(_target.getUID());
-            if (mi.getType().equals("b-m-r")) {
+            if (mi == null) return;
+            if (TAKWatchConst.ROUTE_TYPE.equals(mi.getType())) {
                 Route r = (Route) mi;
                 sendRouteToWatch(r);
                 return;
@@ -436,7 +445,7 @@ public class TakWatchMapComponent extends AbstractMapComponent {
         this.sharedPref = PreferenceManager.getDefaultSharedPreferences(this.view.getContext());
         extendedselfinfo = new ExtendedUserDetails(context, view.getContext());
 
-        RadialMenuDetailsExtender.extend(context, view.getContext(), new TAKWatchPressListener());
+        menuFactory = RadialMenuDetailsExtender.extend(context, view.getContext(), new TAKWatchPressListener());
         ContactLocationView.register(extendedselfinfo);
         healthDetail = new HeartRateCodHandler();
         CotDetailManager.getInstance().registerHandler(healthDetail);
@@ -465,13 +474,14 @@ public class TakWatchMapComponent extends AbstractMapComponent {
         };
         AtakBroadcast.getInstance().registerReceiver(openPreferencesReceiver, new AtakBroadcast.DocumentedIntentFilter(OPEN_PREFERENCES_ACTION));
 
-        sharedPref.registerOnSharedPreferenceChangeListener((sharedPreferences, key) -> {
-            String configuredDeviceName = sharedPref.getString(PreferenceKeys.PREFERENCE_KEY_DEVICE_NAME, null);
-            if (key.equals(PreferenceKeys.PREFERENCE_KEY_DEVICE_NAME)) {
+        preferenceListener = (sharedPreferences, key) -> {
+            if (PreferenceKeys.PREFERENCE_KEY_DEVICE_NAME.equals(key)) {
+                String configuredDeviceName = sharedPref.getString(PreferenceKeys.PREFERENCE_KEY_DEVICE_NAME, null);
                 Log.d(TAG, "Device preference changed to '" + configuredDeviceName + "' reloading IQConnector");
                 watchClient.reload();
             }
-        });
+        };
+        sharedPref.registerOnSharedPreferenceChangeListener(preferenceListener);
         registerStatusHeartBeat();
         registerUpdateMarkersCheck();
     }
@@ -484,6 +494,8 @@ public class TakWatchMapComponent extends AbstractMapComponent {
         view.getMapEventDispatcher().removeMapEventListener(med_listener);
         ContactLocationView.unregister(extendedselfinfo);
         watchClient.cleanup();
+        MapMenuReceiver.getInstance().unregisterMapMenuFactory(menuFactory);
+        sharedPref.unregisterOnSharedPreferenceChangeListener(preferenceListener);
 
         AtakBroadcast.getInstance().unregisterReceiver(openPreferencesReceiver);
         unregisterStatusHeartBeat();

@@ -1,6 +1,7 @@
 package pl.tdf.atak.TAKWatch.radialmenu;
 
 import android.content.Context;
+import android.text.TextUtils;
 import android.util.Log;
 
 import com.atakmap.android.maps.MapDataRef;
@@ -17,10 +18,7 @@ import pl.tdf.atak.TAKWatch.plugin.TAKWatchConst;
 import com.atakmap.android.widgets.MapWidget;
 import com.atakmap.android.widgets.WidgetIcon;
 
-import org.apache.commons.lang.StringUtils;
-
 import java.io.IOException;
-import java.util.ArrayList;
 
 import gov.tak.api.widgets.IMapWidget;
 
@@ -33,27 +31,26 @@ public class RadialMenuDetailsExtenderFactory implements MapMenuFactory {
     private final Context mapContext;
     private final IMapWidget.OnPressListener onPressHandler;
 
-    private ArrayList<String> supportedTypes;
-
     public RadialMenuDetailsExtenderFactory(Context pluginContext, Context mapContext, IMapWidget.OnPressListener onPressHandler) {
         this.pluginContext = pluginContext;
         this.mapContext = mapContext;
         this.onPressHandler = onPressHandler;
-        this.supportedTypes = new ArrayList<String>();
-        this.supportedTypes.addAll(TAKWatchConst.supportedTypes);
-        supportedTypes.add("b-m-r");
     }
 
     @Override
     public MapMenuWidget create(MapItem mapItem) {
+        // Returning null leaves the menu of unrelated items to ATAK and other plugins
+        if (!isWaypointType(mapItem)) return null;
+
         MapMenuWidget menuWidget = getDefaultMapMenuWidget(mapItem);
+        if (menuWidget == null) return null;
 
         for (MapWidget child : menuWidget.getChildWidgets()) {
             if (child instanceof MapMenuButtonWidget) {
                 MapMenuButtonWidget mapMenuButtonWidget = (MapMenuButtonWidget) child;
-                if (isWaypointType(mapItem) && isDetailsButton(mapMenuButtonWidget)) {
+                if (isDetailsButton(mapMenuButtonWidget)) {
                     if (hasSubmenu(mapMenuButtonWidget)) {
-                        MapMenuWidget detailsSubmenu = mapMenuButtonWidget.getSubmenuWidget();
+                        MapMenuWidget detailsSubmenu = (MapMenuWidget) mapMenuButtonWidget.getSubmenu();
                         MapMenuButtonWidget buttonWidget = createWatchButton(detailsSubmenu, pluginContext, mapContext);
                         buttonWidget.addOnPressListener(onPressHandler);
                         detailsSubmenu.addWidget(buttonWidget);
@@ -62,7 +59,7 @@ public class RadialMenuDetailsExtenderFactory implements MapMenuFactory {
                         MapMenuButtonWidget buttonWidget = createWatchButton(pluginContext, mapContext);
                         submenu.addWidget(buttonWidget);
                         buttonWidget.addOnPressListener(onPressHandler);
-                        mapMenuButtonWidget.setSubmenuWidget(submenu);
+                        mapMenuButtonWidget.setSubmenu(submenu);
                     }
                 }
             }
@@ -86,18 +83,19 @@ public class RadialMenuDetailsExtenderFactory implements MapMenuFactory {
 
     private boolean isDetailsButton(MapMenuButtonWidget mapMenuButtonWidget) {
         String imageUri = mapMenuButtonWidget.getWidgetIcon().getImageUri(0);
-        if (StringUtils.isEmpty(imageUri)) return false;
+        if (TextUtils.isEmpty(imageUri)) return false;
 
         return imageUri.equals("asset://icons/details.png");
     }
 
     private boolean hasSubmenu(MapMenuButtonWidget mapMenuButtonWidget) {
-        return mapMenuButtonWidget.getSubmenuWidget() != null;
+        return mapMenuButtonWidget.getSubmenu() != null;
     }
 
     private boolean isWaypointType(MapItem mapItem) {
         Log.d(TAG, "isWaypointType: " + mapItem.getType());
-        return supportedTypes.contains(mapItem.getType());
+        return TAKWatchConst.isSupportedType(mapItem.getType())
+                || TAKWatchConst.ROUTE_TYPE.equals(mapItem.getType());
     }
 
     private MapMenuButtonWidget createWatchButton(MapMenuWidget menuWidget, Context pluginContext, Context mapContext) {

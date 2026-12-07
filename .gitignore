@@ -31,7 +31,8 @@ google-services.json
 
 # Android Profiling
 *.hprof
-.takdev/plugin.properties
+.takdev/
+dist/
 app/build.gradle
 app/libs/atak-gradle-takdev.jar
 app/libs/atak-javadoc.jar

@@ -3,7 +3,7 @@
     <!-- App -->
     <string name="app_name">TAKWatch</string>
     <!-- description -->
-    <string name="app_desc">TAK integration with Garmin watches</string>
+    <string name="app_desc">TAK integration with Garmin watches. Maintained fork of TDF-PL/TAKWatch: https://github.com/TX-RX/TAKWatch Watch app: https://github.com/TX-RX/TAKWatch-IQ</string>
 
     <string-array name="SyncRangeEntries">
         <item>500m</item>

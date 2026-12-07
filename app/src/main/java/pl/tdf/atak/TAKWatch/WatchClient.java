@@ -13,6 +13,7 @@ import com.garmin.android.connectiq.IQDevice;
 import com.garmin.android.connectiq.exception.InvalidStateException;
 import com.garmin.android.connectiq.exception.ServiceUnavailableException;
 
+import java.util.Collections;
 import java.util.List;
 
 public class WatchClient {
@@ -34,66 +35,77 @@ public class WatchClient {
     public static WatchClient initialize(Context context, ConnectIQ.IQApplicationEventListener listener) {
         WatchClient instance = new WatchClient(context);
         mapEventsListener = listener;
-        connectIQ = ConnectIQ.getInstance();
-        connectIQ.initialize(context, true, new ConnectIQ.ConnectIQListener() {
+        isSdkReady = false;
+        connectIQ = ConnectIQ.getInstance(context, ConnectIQ.IQConnectType.WIRELESS);
+        // No SDK dialogs: they start an activity that does not exist in ATAK's package
+        connectIQ.initialize(context, false, new ConnectIQ.ConnectIQListener() {
             @Override
             public void onSdkReady() {
                 Log.d(TAG, "onSdkReady");
-                if (!isSdkReady) {
-                    Log.d(TAG, "SDK not ready - initializing");
-                    instance.initializeDevice();
-                    instance.initializeApp();
-                    instance.registerForAppEvents(mapEventsListener);
-                    isSdkReady = true;
-                }
+                isSdkReady = true;
+                instance.reload();
             }
 
             @Override
             public void onInitializeError(ConnectIQ.IQSdkErrorStatus iqSdkErrorStatus) {
-                Log.d(TAG, "SDK initialization error");
+                Log.w(TAG, "SDK initialization error: " + iqSdkErrorStatus);
                 isSdkReady = false;
             }
 
             @Override
             public void onSdkShutDown() {
-                Log.d(TAG, "SDK shout down");
+                Log.d(TAG, "SDK shut down");
                 isSdkReady = false;
-
             }
         });
         return instance;
     }
 
     public void sendMessageToWatch(List<Object> msg) {
+        // Called from map events and timers: without a watch there is simply nothing to do
+        if (!isSdkReady || selectedDevice == null || myApp == null) {
+            return;
+        }
         try {
             Log.d(TAG, "sendMessageToWatch: " + msg.toString());
             connectIQ.sendMessage(selectedDevice, myApp, msg, (iqDevice, iqApp, iqMessageStatus) -> {
                 Log.d(TAG, "MessageStatus: " + iqMessageStatus);
             });
         } catch (InvalidStateException | ServiceUnavailableException e) {
-            throw new RuntimeException(e);
+            Log.w(TAG, "Unable to send message to the watch", e);
         }
     }
 
     public List<IQDevice> getDevices() {
+        if (!isSdkReady) {
+            return Collections.emptyList();
+        }
         try {
-            return connectIQ.getConnectedDevices();
+            List<IQDevice> devices = connectIQ.getConnectedDevices();
+            return devices != null ? devices : Collections.<IQDevice>emptyList();
         } catch (InvalidStateException | ServiceUnavailableException e) {
-            throw new RuntimeException(e);
+            Log.w(TAG, "Unable to list devices", e);
+            return Collections.emptyList();
         }
     }
 
     public void reload() {
+        if (!isSdkReady) {
+            return;
+        }
+        this.unregisterEvents();
+        selectedDevice = null;
+        myApp = null;
+
         this.initializeDevice();
         this.initializeApp();
-
-        this.unregisterEvents();
         this.registerForAppEvents(mapEventsListener);
     }
 
     public void cleanup() {
         this.unregisterEvents();
-        this.shoutDown();
+        this.shutDown();
+        isSdkReady = false;
     }
 
     private void unregisterEvents() {
@@ -104,7 +116,7 @@ public class WatchClient {
         }
     }
 
-    private void shoutDown() {
+    private void shutDown() {
         try {
             connectIQ.shutdown(context);
         } catch (InvalidStateException e) {
@@ -166,7 +178,7 @@ public class WatchClient {
                 }
             });
         } catch (InvalidStateException | ServiceUnavailableException e) {
-            throw new RuntimeException(e);
+            Log.w(TAG, "Unable to initialize the watch application", e);
         }
 
     }
@@ -179,8 +191,8 @@ public class WatchClient {
                 return;
             }
             connectIQ.registerForAppEvents(selectedDevice, myApp, listener);
-        } catch (InvalidStateException e) {
-            throw new RuntimeException(e);
+        } catch (InvalidStateException | ServiceUnavailableException e) {
+            Log.w(TAG, "Unable to register for watch messages", e);
         }
     }
 }

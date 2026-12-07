@@ -34,10 +34,11 @@ public class HeartRateCodHandler extends CotDetailHandler {
             return CommsMapComponent.ImportResult.FAILURE;
         }
 
-        int maxHeartRate = Integer.parseInt(maxHeartRateString);
-        int averageHeartRate = Integer.parseInt(averageHeartRateString);
-        int timeRange = Integer.parseInt(timeRangeString);
-        int watchBattery = Integer.parseInt(watchBatteryString);
+        // These values arrive over the network, so do not trust their format
+        int maxHeartRate = parse(maxHeartRateString);
+        int averageHeartRate = parse(averageHeartRateString);
+        int timeRange = parse(timeRangeString);
+        int watchBattery = parse(watchBatteryString);
 
         item.setMetaInteger(DETAILS_META_KEY_MAX_HEART_RATE, maxHeartRate);
         item.setMetaInteger(DETAILS_META_KEY_AVG_HEART_RATE, averageHeartRate);
@@ -46,6 +47,15 @@ public class HeartRateCodHandler extends CotDetailHandler {
         item.setMetaInteger(DETAILS_META_KEY_WATCH_BATTERY, watchBattery);
 
         return CommsMapComponent.ImportResult.SUCCESS;
+    }
+
+    private static int parse(String value) {
+        if (value == null) return -1;
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     @Override
